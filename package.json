@@ -1,0 +1,18 @@
+{
+  "name": "unblock",
+  "version": "1.0.0",
+  "description": "Forge app for Jira: finds what is blocking work and suggests how to get it moving, with a Rovo agent and MCP tools.",
+  "private": true,
+  "license": "MIT",
+  "scripts": {
+    "test": "node --test test/*.test.js",
+    "lint": "forge lint"
+  },
+  "dependencies": {
+    "@forge/api": "^8.6.1",
+    "@forge/bridge": "^7.5.1",
+    "@forge/react": "^12.6.2",
+    "@forge/resolver": "^2.0.2",
+    "react": "^18.3.1"
+  }
+}

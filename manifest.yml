@@ -1,0 +1,113 @@
+modules:
+  jira:issuePanel:
+    - key: unblock-issue-panel
+      resource: panel
+      resolver:
+        function: panel-resolver
+      render: native
+      title: Unblock
+      icon: resource:icons;unblock.svg
+
+  jira:projectPage:
+    - key: unblock-project-page
+      resource: project
+      resolver:
+        function: panel-resolver
+      render: native
+      title: Stuck work
+      icon: resource:icons;unblock.svg
+
+  rovo:agent:
+    - key: unblock-agent
+      name: Unblock
+      description: Finds what is blocking Jira work and tells you the fastest way to get it moving again.
+      prompt: resource:prompts;agent-prompt.txt
+      conversationStarters:
+        - What is blocking this issue?
+        - Which issues in this project are stuck?
+        - Post a status summary on this issue
+      actions:
+        - get-issue-blockers
+        - find-stuck-work
+        - post-unblock-summary
+
+  rovo:mcp:
+    - key: unblock-mcp
+      name: Unblock MCP
+      tools:
+        - get-issue-blockers
+        - find-stuck-work
+        - post-unblock-summary
+
+  action:
+    - key: get-issue-blockers
+      name: Get issue blockers
+      function: get-issue-blockers-fn
+      actionVerb: GET
+      description: "Analyse one Jira issue: blocker score, health (Clear, At risk, Blocked), signals such as open blockers, no assignee, staleness, overdue date, unanswered questions, and next steps. Use when asked what blocks an issue."
+      inputs:
+        issueKey:
+          title: Issue key
+          type: string
+          required: false
+          description: The Jira issue key, for example SCRUM-12. Leave empty to use the issue the user is viewing.
+
+    - key: find-stuck-work
+      name: Find stuck work
+      function: find-stuck-work-fn
+      actionVerb: GET
+      description: "Scan a Jira project's open issues and return the most stuck ones, ranked by blocker score, with the main reason for each. Use when asked which issues are blocked, stuck or at risk."
+      inputs:
+        projectKey:
+          title: Project key
+          type: string
+          required: false
+          description: The Jira project key, for example SCRUM. Leave empty to use the project the user is viewing.
+        limit:
+          title: Limit
+          type: integer
+          required: false
+          description: How many issues to return (1-20, default 10).
+
+    - key: post-unblock-summary
+      name: Post unblock summary
+      function: post-unblock-summary-fn
+      actionVerb: CREATE
+      description: "Post a comment on a Jira issue summarising its blockers and next steps. Only use when the user explicitly asks to post or share the summary on the issue."
+      inputs:
+        issueKey:
+          title: Issue key
+          type: string
+          required: false
+          description: The Jira issue key, for example SCRUM-12. Leave empty to use the issue the user is viewing.
+
+  function:
+    - key: panel-resolver
+      handler: resolvers.handler
+    - key: get-issue-blockers-fn
+      handler: actions.getIssueBlockers
+    - key: find-stuck-work-fn
+      handler: actions.findStuckWork
+    - key: post-unblock-summary-fn
+      handler: actions.postUnblockSummary
+
+resources:
+  - key: panel
+    path: src/frontend/index.jsx
+  - key: project
+    path: src/frontend/project.jsx
+  - key: prompts
+    path: prompts
+  - key: icons
+    path: icons
+
+permissions:
+  scopes:
+    - read:jira-work
+    - write:jira-work
+    - read:jira-user
+
+app:
+  runtime:
+    name: nodejs24.x
+  id: ari:cloud:ecosystem::app/ffbf170e-1124-4818-9ab7-b9e178290d79
