@@ -1,5 +1,6 @@
 import api, { route } from '@forge/api';
-import { ISSUE_FIELDS, analyzeIssue, toAdfComment } from './analysis';
+import { ISSUE_FIELDS, analyzeIssue, toAdfComment, summarizeProject } from './analysis';
+import { predictStuck } from './model';
 
 const KEY_RE = /^[A-Z][A-Z0-9_]+-\d+$/;
 const PROJECT_RE = /^[A-Z][A-Z0-9_]+$/;
@@ -53,10 +54,10 @@ async function fetchBlockerOwners(blockerKeys) {
 
 export async function analyzeIssueByKey(issueKey) {
   const issue = await fetchIssue(issueKey);
-  const first = analyzeIssue(issue);
+  const first = analyzeIssue(issue, { predict: predictStuck });
   if (!first.blockers?.length) return first;
   const blockerDetails = await fetchBlockerOwners(first.blockers.map((b) => b.key));
-  return analyzeIssue(issue, { blockerDetails });
+  return analyzeIssue(issue, { blockerDetails, predict: predictStuck });
 }
 
 export async function findStuckWork(projectKey, limit = 10, { maxLimit = 20 } = {}) {
@@ -67,11 +68,17 @@ export async function findStuckWork(projectKey, limit = 10, { maxLimit = 20 } = 
     body: JSON.stringify({ jql, maxResults: 100, fields: ISSUE_FIELDS }),
   });
   const data = await readJson(res, `searching ${projectKey}`);
+  const mlRisk = (a) => (a.ml ? a.ml.probability : 0);
   return (data.issues || [])
-    .map((issue) => analyzeIssue(issue))
-    .filter((a) => a.score > 0)
-    .sort((a, b) => b.score - a.score)
+    .map((issue) => analyzeIssue(issue, { predict: predictStuck }))
+    .filter((a) => a.score > 0 || mlRisk(a) >= 0.5)
+    .sort((a, b) => b.score - a.score || mlRisk(b) - mlRisk(a))
     .slice(0, Math.max(1, Math.min(maxLimit, Number(limit) || 10)));
+}
+
+export async function projectReport(projectKey) {
+  const issues = await findStuckWork(projectKey, 100, { maxLimit: 100 });
+  return { projectKey, issues, summary: summarizeProject(issues) };
 }
 
 export async function postSummary(issueKey) {

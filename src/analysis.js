@@ -2,7 +2,7 @@
 
 export const ISSUE_FIELDS = [
   'summary', 'status', 'assignee', 'issuelinks', 'updated', 'created',
-  'duedate', 'priority', 'comment', 'issuetype', 'project',
+  'duedate', 'priority', 'comment', 'issuetype', 'project', 'description',
 ];
 
 const DAY = 24 * 60 * 60 * 1000;
@@ -22,6 +22,8 @@ export function adfToText(node) {
   if (node.type === 'mention') return node.attrs?.text || '@someone';
   if (node.type === 'hardBreak') return '\n';
   const inner = adfToText(node.content);
+  // Code blocks keep Jira wiki markup, the format the ML model was trained on.
+  if (node.type === 'codeBlock') return `{code}\n${inner}\n{code}\n`;
   return ['paragraph', 'heading', 'listItem', 'blockquote'].includes(node.type)
     ? `${inner}\n`
     : inner;
@@ -65,8 +67,11 @@ export function unansweredQuestion(fields, now) {
  * Score one issue. Higher = more stuck.
  * blockerDetails optionally maps blocker key -> { assignee } for richer suggestions.
  */
-export function analyzeIssue(issue, { now = Date.now(), blockerDetails = {} } = {}) {
+export function analyzeIssue(issue, { now = Date.now(), blockerDetails = {}, predict } = {}) {
   const f = issue.fields || {};
+  const ml = predict && !isDone(f.status)
+    ? predict({ summary: f.summary || '', description: adfToText(f.description), priority: f.priority?.name || '' })
+    : null;
   const signals = [];
   const suggestions = [];
   let score = 0;
@@ -125,8 +130,14 @@ export function analyzeIssue(issue, { now = Date.now(), blockerDetails = {} } = 
     suggestions.push(`Answer ${question.author}'s question in the comments.`);
   }
 
+  if (ml && ml.level === 'High') {
+    signals.push({ type: 'predicted', text: `ML model gives this issue a ${ml.percent}% chance of getting stuck` });
+    suggestions.push('Similar issues often stall. Agree on scope and an owner now, or split it into smaller pieces.');
+  }
+
   score = Math.min(score, 100);
-  const level = score >= 40 ? LEVELS.BLOCKED : score >= 15 ? LEVELS.AT_RISK : LEVELS.CLEAR;
+  let level = score >= 40 ? LEVELS.BLOCKED : score >= 15 ? LEVELS.AT_RISK : LEVELS.CLEAR;
+  if (level === LEVELS.CLEAR && ml && ml.level === 'High') level = LEVELS.AT_RISK;
   if (!signals.length) suggestions.push('Nothing is blocking this issue. Keep going.');
 
   return {
@@ -134,13 +145,17 @@ export function analyzeIssue(issue, { now = Date.now(), blockerDetails = {} } = 
     summary: f.summary || '',
     status: f.status?.name || '',
     assignee: f.assignee?.displayName || null,
-    score, level, done: false, blockers, signals, suggestions,
+    score, level, done: false, blockers, signals, suggestions, ml,
   };
 }
 
 /** Plain-text summary for agents and MCP clients. */
 export function toText(a) {
   const lines = [`${a.key}: ${a.summary}`, `Status: ${a.status}. Health: ${a.level.label} (blocker score ${a.score}/100).`];
+  if (a.ml) {
+    const why = a.ml.drivers.length ? ` Main drivers: ${a.ml.drivers.join('; ')}.` : '';
+    lines.push(`ML stuck risk: ${a.ml.percent}% (${a.ml.level}), from an XGBoost model trained on 28,835 Apache Jira issues.${why}`);
+  }
   if (a.signals.length) {
     lines.push('Signals:', ...a.signals.map((s) => `- ${s.text}`));
   }
@@ -158,6 +173,7 @@ export function toAdfComment(a) {
   const content = [
     para(`Unblock check: ${a.level.label} (blocker score ${a.score}/100)`, [{ type: 'strong' }]),
   ];
+  if (a.ml) content.push(para(`ML stuck risk: ${a.ml.percent}% (${a.ml.level})`));
   if (a.signals.length) {
     content.push(para('What is in the way:'), bullets(a.signals.map((s) => s.text)));
   }
@@ -171,15 +187,17 @@ const SIGNAL_NAMES = {
   stale: 'No recent updates',
   overdue: 'Past due date',
   question: 'Unanswered question',
+  predicted: 'High ML stuck risk',
 };
 
 /** Project-level roll-up for the Stuck work page. */
 export function summarizeProject(analyses) {
-  const counts = { blocked: 0, atRisk: 0 };
+  const counts = { blocked: 0, atRisk: 0, highMl: 0 };
   const reasons = {};
   for (const a of analyses) {
     if (a.level.label === LEVELS.BLOCKED.label) counts.blocked += 1;
     else if (a.level.label === LEVELS.AT_RISK.label) counts.atRisk += 1;
+    if (a.ml && a.ml.level === 'High') counts.highMl += 1;
     for (const type of new Set(a.signals.map((s) => s.type))) {
       reasons[type] = (reasons[type] || 0) + 1;
     }

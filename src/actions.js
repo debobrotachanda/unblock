@@ -25,7 +25,8 @@ export async function findStuckWork(payload) {
     if (!results.length) return `No stuck open issues found in ${projectKey}.`;
     const lines = results.map((a, i) => {
       const reason = a.signals[0]?.text || 'needs attention';
-      return `${i + 1}. ${a.key} "${a.summary}": ${a.level.label}, score ${a.score}/100. Main reason: ${reason}.`;
+      const ml = a.ml ? ` ML stuck risk ${a.ml.percent}%.` : '';
+      return `${i + 1}. ${a.key} "${a.summary}": ${a.level.label}, score ${a.score}/100.${ml} Main reason: ${reason}.`;
     });
     return [`Most stuck open issues in ${projectKey}:`, ...lines].join('\n');
   } catch (e) {

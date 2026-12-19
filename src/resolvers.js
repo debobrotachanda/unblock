@@ -1,5 +1,5 @@
 import Resolver from '@forge/resolver';
-import { analyzeIssueByKey, findStuckWork, postSummary } from './jira';
+import { analyzeIssueByKey, projectReport, postSummary } from './jira';
 
 const resolver = new Resolver();
 
@@ -25,9 +25,7 @@ resolver.define('postSummary', async ({ context }) => {
 
 resolver.define('getStuckWork', async ({ context }) => {
   try {
-    const projectKey = context?.extension?.project?.key;
-    const issues = await findStuckWork(projectKey, 100, { maxLimit: 100 });
-    return { ok: true, projectKey, issues };
+    return { ok: true, ...(await projectReport(context?.extension?.project?.key)) };
   } catch (e) {
     console.error('getStuckWork failed', e);
     return { ok: false, error: e.message };
