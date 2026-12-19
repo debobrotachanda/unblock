@@ -5,6 +5,8 @@ import ForgeReconciler, {
 } from '@forge/react';
 import { invoke } from '@forge/bridge';
 
+const ML_APPEARANCE = { High: 'removed', Medium: 'moved', Low: 'success' };
+
 const App = () => {
   const [analysis, setAnalysis] = useState(null);
   const [error, setError] = useState(null);
@@ -56,12 +58,24 @@ const App = () => {
       </Inline>
       <ProgressBar value={a.score / 100} appearance={a.score >= 40 ? 'default' : 'success'} ariaLabel="Blocker score" />
 
-      {a.signals.length > 0 && (
+      {a.signals.filter((s) => s.type !== 'predicted').length > 0 && (
         <Stack space="space.050">
           <Heading size="xsmall">What is in the way</Heading>
           <List type="unordered">
-            {a.signals.map((s, i) => <ListItem key={`s${i}`}>{s.text}</ListItem>)}
+            {a.signals.filter((s) => s.type !== 'predicted').map((s, i) => <ListItem key={`s${i}`}>{s.text}</ListItem>)}
           </List>
+        </Stack>
+      )}
+
+      {a.ml && (
+        <Stack space="space.050">
+          <Heading size="xsmall">ML stuck risk</Heading>
+          <Inline space="space.100" alignBlock="center">
+            <Lozenge appearance={ML_APPEARANCE[a.ml.level]}>{a.ml.level}</Lozenge>
+            <Text><Strong>{a.ml.percent}%</Strong> chance this takes over 30 days or stalls</Text>
+          </Inline>
+          {a.ml.drivers.length > 0 && <Text>Main drivers: {a.ml.drivers.join(' · ')}</Text>}
+          <Text>XGBoost model trained on 28,835 real Apache Jira issues.</Text>
         </Stack>
       )}
 
