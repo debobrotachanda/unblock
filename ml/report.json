@@ -1,0 +1,172 @@
+{
+  "data": "GitBugs (Patil et al. 2025, CC BY 4.0): Apache Spark, Hadoop, HBase, Cassandra Jira, 2020-2024",
+  "label": "stuck = fixed after more than 30 days, or still unresolved and filed before 2024-09-30",
+  "params": {
+    "objective": "binary:logistic",
+    "eval_metric": "auc",
+    "max_depth": 5,
+    "eta": 0.05,
+    "subsample": 0.8,
+    "colsample_bytree": 0.5,
+    "min_child_weight": 5,
+    "tree_method": "hist",
+    "seed": 7,
+    "nthread": 2,
+    "rounds": 350
+  },
+  "evaluation": {
+    "holdout": {
+      "n_test": 5767,
+      "stuck_rate": 0.3811340384948847,
+      "auc": 0.7556818891623374,
+      "pr_auc": 0.6475344781596226,
+      "brier": 0.192190021276474,
+      "precision_top10pct": 0.7673611111111112,
+      "baseline_priority_auc": 0.5182899530916691
+    },
+    "leave_one_project_out": {
+      "SPARK": {
+        "n": 17966,
+        "stuck_rate": 0.31309139485695203,
+        "auc": 0.7119544715447155
+      },
+      "HADOOP": {
+        "n": 2100,
+        "stuck_rate": 0.5647619047619048,
+        "auc": 0.6421161730030516
+      },
+      "HBASE": {
+        "n": 4789,
+        "stuck_rate": 0.423679264982251,
+        "auc": 0.6678460332426197
+      },
+      "CASSANDRA": {
+        "n": 3980,
+        "stuck_rate": 0.5396984924623116,
+        "auc": 0.6086851890252332
+      }
+    }
+  },
+  "insights": {
+    "issues": 28835,
+    "stuck_rate": 0.38106467834229235,
+    "median_days_to_fix": 3.7430555555555554,
+    "stuck_rate_by_priority": {
+      "1": 0.2233502538071066,
+      "2": 0.36622073578595316,
+      "3": 0.3889318006270162,
+      "4": 0.4666666666666667,
+      "5": 0.27835051546391754
+    },
+    "stuck_rate_with_stack_trace": 0.48202080237741457,
+    "stuck_rate_without_stack_trace": 0.3677267373380448,
+    "stuck_rate_by_project": {
+      "CASSANDRA": 0.5396984924623116,
+      "HADOOP": 0.5647619047619048,
+      "HBASE": 0.423679264982251,
+      "SPARK": 0.31309139485695203
+    }
+  },
+  "top_features": [
+    [
+      "log_desc_chars",
+      15364.2
+    ],
+    [
+      "log_desc_lines",
+      3088.5
+    ],
+    [
+      "fix",
+      1920.4
+    ],
+    [
+      "and",
+      1854.3
+    ],
+    [
+      "is",
+      1355.0
+    ],
+    [
+      "log_summary_chars",
+      1312.2
+    ],
+    [
+      "support",
+      1140.4
+    ],
+    [
+      "be",
+      1022.6
+    ],
+    [
+      "for",
+      1012.0
+    ],
+    [
+      "this",
+      992.0
+    ],
+    [
+      "accord",
+      899.3
+    ],
+    [
+      "of",
+      895.4
+    ],
+    [
+      "code_blocks",
+      745.3
+    ],
+    [
+      "abfs",
+      745.1
+    ],
+    [
+      "priority_level",
+      713.3
+    ],
+    [
+      "data",
+      694.7
+    ],
+    [
+      "driver",
+      670.7
+    ],
+    [
+      "cep",
+      656.2
+    ],
+    [
+      "cassandra",
+      654.0
+    ],
+    [
+      "table",
+      633.5
+    ],
+    [
+      "would",
+      632.3
+    ],
+    [
+      "python pyspark",
+      626.4
+    ],
+    [
+      "on",
+      577.4
+    ],
+    [
+      "that",
+      518.4
+    ],
+    [
+      "cluster",
+      487.0
+    ]
+  ]
+}
