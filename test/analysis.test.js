@@ -63,3 +63,15 @@ test('summarizeProject counts levels and ranks reasons', async () => {
   assert.equal(s.topReasons[0].type, 'stale');
   assert.equal(s.topReasons[0].count, 3);
 });
+
+test('ML prediction is attached and a High risk lifts a Clear issue to At risk', async () => {
+  const { analyzeIssue: analyze, toText: text } = await import('../src/analysis.js');
+  const predict = () => ({ probability: 0.72, percent: 72, level: 'High', drivers: ['Description length'] });
+  const a = analyze({ key: 'S-9', fields: { summary: 'x', status: status('To Do', 'new'), assignee: { displayName: 'Ana' }, updated: daysAgo(1) } }, { now: NOW, predict });
+  assert.equal(a.ml.percent, 72);
+  assert.equal(a.level.label, 'At risk');
+  assert.match(text(a), /ML stuck risk: 72% \(High\)/);
+  const low = analyze({ key: 'S-10', fields: { summary: 'x', status: status('To Do', 'new'), assignee: { displayName: 'Ana' }, updated: daysAgo(1) } },
+    { now: NOW, predict: () => ({ probability: 0.1, percent: 10, level: 'Low', drivers: [] }) });
+  assert.equal(low.level.label, 'Clear');
+});
