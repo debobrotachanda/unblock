@@ -103,8 +103,9 @@ export function createModel(model) {
     const values = features(issue);
     const { margin, contrib } = score(values);
     const probability = 1 / (1 + Math.exp(-margin));
+    // Only features the issue actually has: an absent word is not a reason.
     const drivers = [...contrib.entries()]
-      .filter(([f, v]) => v > 0.02 && !quiet(f))
+      .filter(([f, v]) => v > 0.02 && values.has(f) && !quiet(f))
       .sort((a, b) => b[1] - a[1])
       .slice(0, 3)
       .map(([f]) => label(f));
