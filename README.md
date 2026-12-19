@@ -4,6 +4,7 @@ A Forge app for Jira that finds what is blocking work and tells the team the fas
 
 **Demo video:** https://youtu.be/_OrXGpyR23A
 
+- **Machine learning stuck-risk model**: an XGBoost model trained on 28,835 real Apache Jira issues predicts the chance each issue takes over 30 days or stalls, and explains the main drivers. It runs inside Forge in plain JavaScript. See [The ML model](#the-ml-model).
 - **Jira issue panel**: on every issue, shows a health level (Clear, At risk, Blocked), a blocker score from 0 to 100, what is in the way and the suggested next steps. One click posts the summary as a comment.
 - **Stuck work project page**: every open issue in the project ranked by blocker score, with counts and the most common reasons work gets stuck.
 - **Rovo agent "Unblock"**: ask "What is blocking this issue?" or "Which issues in this project are stuck?" in Rovo chat.
@@ -20,6 +21,48 @@ A Forge app for Jira that finds what is blocking work and tells the team the fas
 | Latest comment asks a question that has waited a day or more | +15 |
 
 40 or more = **Blocked**, 15–39 = **At risk**, below 15 = **Clear**. Done issues are always Clear.
+
+## The ML model
+
+Rules catch what is already blocking an issue. The model predicts which issues are likely to get stuck before anything shows up.
+
+| | |
+|---|---|
+| **Data** | [GitBugs](https://github.com/av9ash/gitbugs) (Patil et al., 2025, CC BY 4.0): Jira bug reports from Apache Spark, Hadoop, HBase and Cassandra, 2020–2024. 28,835 issues after filtering. |
+| **Label** | *Stuck* = fixed after more than 30 days, or still unresolved long after it was filed (38% of issues). Issues closed as duplicate, invalid or won't-fix are left out. |
+| **Features** | TF-IDF of the summary and the first 1,500 characters of the description (1–2 word terms, 1,500 terms) plus 7 hand-built features: priority, description and summary length, line count, code blocks, stack traces and links. |
+| **Model** | XGBoost, 350 trees of depth 5, learning rate 0.05, row and column subsampling. |
+| **Explanations** | Each prediction lists its main drivers, using per-feature contributions along each tree path (the Saabas method). |
+| **Runs where** | Inside the Forge function, in plain JavaScript (`src/model`). No outside service, and no data leaves Atlassian. A test checks that the JavaScript port matches the Python model on 300 real issues. |
+
+### Results
+
+| Test | ROC AUC |
+|---|---|
+| Random 20% hold-out (5,767 issues) | **0.756** |
+| Baseline: priority only | 0.518 |
+| Train on 3 projects, test on unseen Spark | 0.712 |
+| Unseen HBase | 0.668 |
+| Unseen Hadoop | 0.642 |
+| Unseen Cassandra | 0.609 |
+
+On the hold-out set, **77% of the top 10% riskiest predictions really got stuck**, twice the 38% base rate. PR-AUC is 0.648 and the Brier score is 0.192.
+
+What the data shows:
+- Median time to fix is 3.7 days, but 38% of issues take over 30 days or stall: a long tail that hurts sprints.
+- Bugs with a stack trace in the description get stuck more often: 48% against 37%.
+- Priority alone tells you almost nothing (AUC 0.52). Critical issues get stuck most (47%), Blocker issues less (28%), presumably because they get attention.
+
+Limits: the data shows issues in their final state, so text edited after filing can leak a little information. The model learned from open-source projects, so treat its percentages as a ranking signal on other teams' Jira, not a calibrated forecast. That is why Unblock shows it next to the blockers found in Jira rather than instead of them.
+
+Reproduce:
+
+```bash
+git clone --depth 1 https://github.com/av9ash/gitbugs /tmp/gitbugs
+pip install -r ml/requirements.txt
+python ml/train.py /tmp/gitbugs     # writes src/model/stuck-model.json, ml/report.json and test fixtures
+npm test                            # includes the Python/JavaScript parity test
+```
 
 ## Deploy it (about 15 minutes)
 
